@@ -3,15 +3,16 @@ import time
 import psycopg2
 from flask import Flask, jsonify, request
 
+
 app = Flask(__name__)
 
+
 def get_db_connection():
-    # Read the database URL from environment variables
     db_url = os.environ.get('DATABASE_URL')
     return psycopg2.connect(db_url)
 
+
 def init_db():
-    # Keep trying to connect for 10 seconds in case the DB is still starting
     for i in range(10):
         try:
             conn = get_db_connection()
@@ -28,16 +29,19 @@ def init_db():
             print("Database initialized successfully.")
             return
         except psycopg2.OperationalError:
-            print("Database not ready yet, retrying in 2 seconds...")
+            print("Database not ready, retrying in 2 seconds...")
             time.sleep(2)
     print("Could not connect to database.")
 
-# Call the init function when the app starts
-init_db()
+
+if os.environ.get('TESTING') != '1':
+    init_db()
+
 
 @app.route('/')
 def home():
-    return "Welcome to my Week 2 DevOps App with PostgreSQL!"
+    return "Welcome to my Week 3 DevOps App with CI!"
+
 
 @app.route('/notes', methods=['GET'])
 def get_notes():
@@ -47,31 +51,38 @@ def get_notes():
     rows = cur.fetchall()
     cur.close()
     conn.close()
-    
-    # Convert the list of tuples into a simple list of strings
     notes = [row[0] for row in rows]
     return jsonify(notes)
 
+
 @app.route('/notes', methods=['POST'])
 def add_note():
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Body must be JSON"}), 400
+
     new_note = data.get('content')
-    
-    if not new_note:
-        return jsonify({"error": "Missing 'content' in request body"}), 400
-        
+    if not isinstance(new_note, str) or not new_note.strip():
+        msg = "Note content must be a non-empty string"
+        return jsonify({"error": msg}), 400
+
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute('INSERT INTO notes (content) VALUES (%s);', (new_note,))
+    cur.execute(
+        'INSERT INTO notes (content) VALUES (%s);',
+        (new_note.strip(),)
+    )
     conn.commit()
     cur.close()
     conn.close()
-    
+
     return jsonify({"message": "Note added successfully"}), 201
+
 
 @app.route('/health')
 def health_check():
     return jsonify({"status": "ok"})
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=8000)
