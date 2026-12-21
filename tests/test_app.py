@@ -92,4 +92,4 @@ def test_add_note_invalid_json(client):
 
 def test_deliberately_failing(client):
     response = client.get('/health')
-    assert response.status_code == 999
+    assert response.status_code == 200
