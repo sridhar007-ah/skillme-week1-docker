@@ -88,3 +88,8 @@ def test_add_note_invalid_json(client):
         content_type='application/json'
     )
     assert response.status_code == 400
+
+
+def test_deliberately_failing(client):
+    response = client.get('/health')
+    assert response.status_code == 200
